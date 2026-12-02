@@ -39,8 +39,8 @@ async function setProjectOnDatabase({
 	version,
 }: ProjectData) {
 	const project = await Project.create({
-		title,
-		description,
+		title: title || "Novo Projeto",
+		description: description || null,
 		userId,
 	});
 
@@ -53,7 +53,7 @@ async function setProjectOnDatabase({
 
 	await EditorService.saveState({
 		id: project.id,
-		version,
+		version: version || "0.1.0",
 		state,
 		accessToken,
 	});
@@ -72,4 +72,14 @@ async function validateProjectOwnership(id: number, accessToken: string) {
 	return project;
 }
 
-export { getAnyProject, setProjectOnDatabase, validateProjectOwnership };
+async function updateProject(
+	id: number,
+	data: { title?: string; description?: string },
+	accessToken: string,
+) {
+	const project = await validateProjectOwnership(id, accessToken);
+	await project.update(data);
+	return project;
+}
+
+export { getAnyProject, setProjectOnDatabase, validateProjectOwnership, updateProject };

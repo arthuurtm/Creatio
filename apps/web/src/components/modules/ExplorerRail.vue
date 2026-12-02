@@ -1,61 +1,64 @@
 <script setup lang="ts">
-import type { CategoryKey } from "@projeto/types";
-import { VBtn, VIcon, VList, VListItem } from "vuetify/components";
+import { ChevronForward } from "@vicons/ionicons5";
+import AppIconBtn from "@/components/ui/AppIconBtn.vue";
 
 defineProps<{
-	sidebarItems: {
-		key: CategoryKey;
-		text: string;
-		icon: string;
-	}[];
-
-	activeCategory: CategoryKey | undefined;
+  activeView: "explorer" | "catalog";
 }>();
 
 const emit = defineEmits<{
-	select: [CategoryKey];
-	expand: [];
+  "select-view": [value: "explorer" | "catalog"];
+  expand: [];
 }>();
 </script>
 
 <template>
-	<div class="pa-2 pt-4">
-		<v-list
-			density="compact"
-			nav
-			class="pa-0 border-0 d-flex flex-column align-center"
-		>
-			<v-list-item
-				v-for="item in sidebarItems"
-				:key="item.key"
-				:value="item.key"
-				:active="activeCategory === item.key"
-				:title="item.text"
-				active-color="primary"
-				variant="tonal"
-				rounded="xl"
-				class="mb-2"
-				@click="emit('select', item.key)"
-			>
-				<template #prepend>
-					<v-icon
-						:icon="item.icon"
-						size="small"
-					/>
-				</template>
-			</v-list-item>
-		</v-list>
+  <div class="rail">
+    <!-- Botões de Alternância das Telas -->
+    <div class="rail-nav">
+      <AppIconBtn
+        icon="grid_view"
+        :type="activeView === 'explorer' ? 'primary' : 'default'"
+        :quaternary="activeView !== 'explorer'"
+        size="medium"
+        tooltip="Estruturas"
+        @click="emit('select-view', 'explorer')"
+      />
+      <AppIconBtn
+        icon="interests"
+        :type="activeView === 'catalog' ? 'primary' : 'default'"
+        :quaternary="activeView !== 'catalog'"
+        size="medium"
+        tooltip="Catálogo de Blocos"
+        @click="emit('select-view', 'catalog')"
+      />
+    </div>
 
-		<div class="pa-2 pb-4">
-			<v-btn
-				icon="chevron_right"
-				variant="tonal"
-				rounded="xl"
-				size="small"
-				class="mx-auto d-flex"
-				color="medium-emphasis"
-				@click="emit('expand')"
-			/>
-		</div>
-	</div>
+    <!-- Expand button -->
+    <AppIconBtn
+      icon="chevron_right"
+      tertiary
+      size="small"
+      tooltip="Expandir painel"
+      @click="emit('expand')"
+    />
+  </div>
 </template>
+
+<style scoped>
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  height: 100%;
+  padding: var(--space-4) var(--space-2);
+}
+
+.rail-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+</style>

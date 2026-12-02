@@ -1,14 +1,17 @@
 import { fileURLToPath, URL } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
 import Vue from "@vitejs/plugin-vue";
 import AutoImport from "unplugin-auto-import/vite";
+import { NaiveUiResolver } from "unplugin-vue-components/resolvers";
 import Components from "unplugin-vue-components/vite";
 import { defineConfig } from "vite";
+import vueDevTools from "vite-plugin-vue-devtools";
 import Layouts from "vite-plugin-vue-layouts-next";
-import Vuetify, { transformAssetUrls } from "vite-plugin-vuetify";
-import svgLoader from 'vite-svg-loader'
+import svgLoader from "vite-svg-loader";
 
 export default defineConfig({
 	plugins: [
+		tailwindcss(),
 		Layouts(),
 		AutoImport({
 			imports: [
@@ -28,39 +31,28 @@ export default defineConfig({
 			extensions: ["vue"],
 			deep: true,
 			dts: true,
+			resolvers: [NaiveUiResolver()],
 		}),
-		Vue({
-			template: { transformAssetUrls },
-		}),
-		Vuetify({
-			autoImport: true,
-			styles: {
-				configFile: "src/styles/index.scss",
-			},
-		}),
-    svgLoader()
+		Vue(),
+		svgLoader(),
+		vueDevTools(),
 	],
 	optimizeDeps: {
-		exclude: ["vuetify", "vue-router"],
+		exclude: ["vue-router"],
 	},
 	define: { "process.env": {} },
 	resolve: {
 		alias: {
 			"@": fileURLToPath(new URL("src", import.meta.url)),
 		},
-		extensions: [".ts", ".json", ".jsx", ".mjs", ".ts", ".tsx", ".vue"],
+		extensions: [".mjs", ".js", ".ts", ".jsx", ".tsx", ".json", ".vue"],
 	},
 	server: {
-		allowedHosts: ['lead-twiki-dad-min.trycloudflare.com'],
+		allowedHosts: [".loca.lt"],
 		proxy: {
 			"/api": {
 				target: "http://localhost:3000",
 				changeOrigin: true,
-			},
-			"/ws": {
-				target: "http://localhost:3000",
-				changeOrigin: true,
-				ws: true,
 			},
 		},
 	},

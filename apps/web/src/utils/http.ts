@@ -1,5 +1,5 @@
-import { debounce } from "lodash-es";
 import type { RouteOptions } from "@projeto/types";
+import { debounce } from "lodash-es";
 import { showToast } from "@/plugins/toast";
 import { useUserStore } from "@/stores/user";
 
@@ -32,10 +32,6 @@ function getApiUrl(
 	querys?: Record<string, any> | null,
 ) {
 	const origin = window.location.origin;
-
-	if (type === "ws") {
-		return `${origin.replace(/^(https?:\/\/)/, "ws://")}/ws`;
-	}
 
 	if (!type || !route) {
 		console.error("Tipo ou rota não fornecidos.");
@@ -73,6 +69,23 @@ function buildQuery(params = {}) {
 	return query.toString();
 }
 
+let isRefreshing = false;
+let failedQueue: Array<{
+	resolve: () => void;
+	reject: (error: any) => void;
+}> = [];
+
+const processQueue = (error: any) => {
+	failedQueue.forEach((prom) => {
+		if (error) {
+			prom.reject(error);
+		} else {
+			prom.resolve();
+		}
+	});
+	failedQueue = [];
+};
+
 /**
  *
  * @param {*} endpoint
@@ -87,7 +100,7 @@ const request = async (
 	endpoint: EndpointParams,
 	method: HttpMethod = "GET",
 	body: EndpointBody = null,
-) => {
+): Promise<any> => {
 	const getHttpStatusMessage = (status: number) => {
 		const messages: Record<number, string> = {
 			400: "A requisição não pôde ser processada. Tente novamente.",
@@ -124,12 +137,63 @@ const request = async (
 			const serverMessage =
 				errorData.message || getHttpStatusMessage(response.status);
 
-			// 401 — sessão expirada ou não autenticado: limpa store e redireciona
+			// 401 — sessão expirada ou não autenticado
 			if (response.status === 401) {
-				useUserStore().clearUserData();
-				const { default: router } = await import('@/router');
-				if (router.currentRoute.value.name !== 'Login') {
-					router.push({ name: 'Login', query: { redirect: router.currentRoute.value.fullPath } });
+				// Se o próprio refresh falhou, redireciona para o login
+				if (endpoint.route === "refreshSession") {
+					useUserStore().clearUserData();
+					const { default: router } = await import("@/router");
+					if (router.currentRoute.value.name !== "Login") {
+						router.push({
+							name: "Login",
+							query: { redirect: router.currentRoute.value.fullPath },
+						});
+					}
+					throw new FormError(serverMessage, {
+						...errorData,
+						status: response.status,
+					});
+				}
+
+				// Se já estiver atualizando o token, enfileira a requisição
+				if (isRefreshing) {
+					return new Promise((resolve, reject) => {
+						failedQueue.push({
+							resolve: () => {
+								resolve(request(endpoint, method, body));
+							},
+							reject: (err) => {
+								reject(err);
+							},
+						});
+					});
+				}
+
+				isRefreshing = true;
+
+				try {
+					// Executa o refreshSession único
+					await request(
+						{ type: "database", route: "refreshSession" },
+						"POST",
+						{},
+					);
+					isRefreshing = false;
+					processQueue(null);
+					// Re-tenta a requisição original
+					return request(endpoint, method, body);
+				} catch (refreshErr) {
+					isRefreshing = false;
+					processQueue(refreshErr);
+					useUserStore().clearUserData();
+					const { default: router } = await import("@/router");
+					if (router.currentRoute.value.name !== "Login") {
+						router.push({
+							name: "Login",
+							query: { redirect: router.currentRoute.value.fullPath },
+						});
+					}
+					throw refreshErr;
 				}
 			}
 
@@ -178,7 +242,8 @@ const post = (endpoint: EndpointParams, body: EndpointBody) =>
 	request(endpoint, "POST", body);
 const put = (endpoint: EndpointParams, body: EndpointBody) =>
 	request(endpoint, "PUT", body);
-const del = (endpoint: EndpointParams, body: EndpointBody = null) => request(endpoint, "DELETE", body);
+const del = (endpoint: EndpointParams, body: EndpointBody = null) =>
+	request(endpoint, "DELETE", body);
 get.slow = debounce((endpoint) => request(endpoint, "GET"), 500);
 
 async function handleUserData() {
@@ -206,12 +271,12 @@ async function isAuthenticated() {
 	return handleUserData();
 }
 async function logout() {
-	const res = await del({ type: "database", route: "logout" });
-	if (res) {
-		useUserStore().clearUserData();
-		return true;
-	} else {
+	try {
+		await del({ type: "database", route: "logout" });
+	} catch (error) {
 		return false;
+	} finally {
+		useUserStore().clearUserData();
 	}
 }
 async function logoutAll() {

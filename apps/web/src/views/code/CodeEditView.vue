@@ -1,85 +1,100 @@
 <script setup lang="ts">
-import type { RequestStatusValues } from "@projeto/types";
-import { debounce } from "lodash-es";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { SunnyOutline, MoonOutline, HelpCircleOutline } from "@vicons/ionicons5";
+import { NButton, NIcon, NTooltip } from "naive-ui";
+import { onUnmounted, ref } from "vue";
+import CodeDrawer from "@/components/modules/CodeDrawer.vue";
 import ComponentNode from "@/components/modules/ComponentNode.vue";
-import { editorConnection } from "@/composables/useWebsocketConnection.ts";
-import { useEditorExplorer } from "@/composables/useEditorExplorer.ts";
+import ConnectionStatusTag from "@/components/modules/ConnectionStatusTag.vue";
 import Properties from "@/components/modules/Properties.vue";
+import type RecentProjectsOverlay from "@/components/modules/RecentProjectsOverlay.vue";
+import { useAutoCreateProject } from "@/composables/useAutoCreateProject";
+import { useEditorPersistence } from "@/composables/useEditorPersistence.ts";
+import { useEditorTour } from "@/composables/useEditorTour.ts";
+import { useEditor } from "@/composables/useEditor";
+import { useSettingsStore } from "@/stores/global";
 
 const props = defineProps({ id: String });
-const { editorStore } = useEditorExplorer();
-const wsConn = editorConnection();
 
-const delayedStatus = ref<RequestStatusValues>(wsConn.requestStatus.value);
-const mapStatusIcon: Record<RequestStatusValues, string> = {
-  IDLE: "cloud",
-  SENDING: "cloud_sync",
-  ERROR: "cloud_alert",
-  WAITING: "cloud_sync",
-  SUCCESS: "cloud_done",
-};
-const connectionIcon = computed(() => mapStatusIcon[delayedStatus.value]);
-const updateDelayed = debounce((status: any) => { delayedStatus.value = status; }, 500);
-watch(wsConn.requestStatus, (s) => updateDelayed(s));
+const settingsStore = useSettingsStore();
+const editor = useEditor();
+const persistence = useEditorPersistence();
+useAutoCreateProject(persistence);
+const { startTour } = useEditorTour();
 
-const flowNodes = computed<any>({
-  get: () => editorStore.nodes,
-  set: (val) => editorStore.setState({ nodes: val }),
-});
+const canvasAreaRef = ref<HTMLElement | null>(null);
+const showCodeDrawer = ref(false);
 
-const flowEdges = computed<any>({
-  get: () => editorStore.connections,
-  set: (val) => editorStore.setState({ connections: val }),
-});
+async function onEditorReady() {
+  if (props.id) {
+    editor.setId(Number(props.id));
+    await persistence.loadProject(Number(props.id));
+  }
+}
 
-onMounted(async () => {
-  editorStore.setId(Number(props.id));
-  await wsConn.start();
-  wsConn.send({
-    event: "project:lab:get:json",
-    payload: {
-      info: editorStore.info,
-      nodes: editorStore.nodes,
-      connections: editorStore.connections,
-    } as any,
-  });
-});
-
-onUnmounted(() => {
-  wsConn.stop();
-  editorStore.clearState();
-});
+onUnmounted(() => editor.clearState());
 </script>
 
 <template>
-  <v-layout full-height>
-    <Properties />
+  <div class="flex h-screen w-full overflow-hidden relative">
+    <Properties id="tour-properties" />
 
-    <v-container fluid class="pa-0">
-      <ComponentNode v-model:nodes="flowNodes" v-model:edges="flowEdges">
+    <div class="grow h-full relative" ref="canvasAreaRef">
+      <ComponentNode
+        id="tour-canvas"
+        @editor-ready="onEditorReady"
+        @open-code-panel="showCodeDrawer = true"
+      >
         <template #header>
-          <v-toolbar
-            class="position-absolute top-0 left-0 right-0 px-4 pt-2 bg-transparent"
-            density="compact"
-            flat
-            style="z-index: 10; pointer-events: none"
-          >
-            <div class="d-flex w-100 align-center" style="pointer-events: auto">
-              <v-spacer />
-              <v-chip
-                :color="delayedStatus === 'ERROR' ? 'error' : 'success'"
-                :prepend-icon="connectionIcon"
-                variant="outlined"
-                elevation="2"
-                class="font-weight-medium text-caption rounded-xl"
-              >
-                {{ wsConn.error.value?.message || "Conectado" }}
-              </v-chip>
+          <div class="absolute top-3 right-3 pointer-events-none flex gap-2 z-0">
+            <div class="pointer-events-auto flex items-center gap-2">
+              <ConnectionStatusTag />
+              <NTooltip trigger="hover" placement="bottom">
+                <template #trigger>
+                  <NButton
+                    id="tour-theme"
+                    size="small"
+                    secondary
+                    circle
+                    @click="settingsStore.toggleTheme"
+                  >
+                    <template #icon>
+                      <NIcon size="16">
+                        <SunnyOutline v-if="settingsStore.theme === 'dark'" />
+                        <MoonOutline v-else />
+                      </NIcon>
+                    </template>
+                  </NButton>
+                </template>
+                {{ settingsStore.theme === 'dark' ? 'Modo Claro' : 'Modo Escuro' }}
+              </NTooltip>
+              <NTooltip trigger="hover" placement="bottom">
+                <template #trigger>
+                  <NButton size="small" secondary circle @click="startTour">
+                    <template #icon>
+                      <NIcon size="16"><HelpCircleOutline /></NIcon>
+                    </template>
+                  </NButton>
+                </template>
+                Iniciar Tutorial
+              </NTooltip>
             </div>
-          </v-toolbar>
+          </div>
         </template>
       </ComponentNode>
-    </v-container>
-  </v-layout>
+    </div>
+
+    <CodeDrawer v-model:show="showCodeDrawer" />
+
+    <RecentProjectsOverlay v-if="!id" ref="overlayRef" />
+  </div>
 </template>
+
+<style scoped>
+.code-icon {
+  font-family: 'Fira Mono', 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1;
+}
+</style>

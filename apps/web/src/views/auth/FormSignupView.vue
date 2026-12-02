@@ -1,190 +1,245 @@
 <template>
-  <AppFormPage title="Crie sua conta" :currentStep="currentStep" :totalSteps="5" :loading="loading"
-    @submit="loaderController(stepActions[currentStep]?.next as any)">
+  <AppFormPage
+    title="Crie sua conta"
+    :currentStep="currentStep"
+    :totalSteps="currentStep === 4 ? 0 : 3"
+    :loading="loading"
+    @submit="
+      currentStep === 1 ? loaderController(handleStep1Submit) :
+      currentStep === 2 ? loaderController(handleStep2Submit) :
+      loaderController(handleStep3Submit)
+    "
+  >
     <template #form>
-      <div v-if="currentStep === 1" class="d-flex flex-column ga-3 w-100">
-        <div class="text-center mb-2">
-          <h3 class="text-h6 mb-1">Como você será chamado?</h3>
-          <p class="text-body-2 text-medium-emphasis">
-            Não se preocupe, você poderá alterar isso depois.
+      <!-- Step 1: Dados da conta -->
+      <div v-if="currentStep === 1" class="flex flex-col w-full gap-1">
+        <div class="step-header text-center mb-2">
+          <h3 class="step-title m-0 mb-1">Informações básicas</h3>
+          <p class="step-subtitle m-0">
+            Informe seus dados para criar sua conta.
           </p>
         </div>
 
-        <v-text-field
-          placeholder="Ex: Joãozinho da Silva"
-          v-model="formData.nickname.val"
-          :error="formData.nickname.err"
-          :error-messages="formData.nickname.errVal"
-          variant="outlined"
-          persistent-placeholder
-          @input="formData.nickname.err = false; formData.nickname.errVal = ''"
-        />
+        <n-form-item
+          label="Como você quer ser chamado?"
+          :validation-status="formData.nickname.err ? 'error' : undefined"
+          :feedback="formData.nickname.errVal"
+          :show-feedback="!!formData.nickname.errVal"
+          class="mb-2"
+        >
+          <n-input
+            placeholder="Ex: Joãozinho da Silva"
+            v-model:value="formData.nickname.val"
+            size="large"
+            @input="formData.nickname.err = false; formData.nickname.errVal = ''"
+          >
+            <template #prefix>
+              <n-icon size="18" depth="3" class="mr-1.5"><PersonOutline /></n-icon>
+            </template>
+          </n-input>
+        </n-form-item>
+
+        <n-form-item
+          label="Nome de usuário"
+          :validation-status="formData.username.err ? 'error' : undefined"
+          :feedback="formData.username.errVal"
+          :show-feedback="!!formData.username.errVal"
+          class="mb-2"
+        >
+          <n-input
+            v-model:value="formData.username.val"
+            placeholder="Ex: joao_silva"
+            size="large"
+            @input="formData.username.err = false; formData.username.errVal = ''"
+          >
+            <template #prefix>
+              <n-icon size="18" depth="3" class="mr-1.5"><AtOutline /></n-icon>
+            </template>
+          </n-input>
+        </n-form-item>
+
+        <n-form-item
+          label="E-mail"
+          :validation-status="formData.email.err ? 'error' : undefined"
+          :feedback="formData.email.errVal"
+          :show-feedback="!!formData.email.errVal"
+          class="mb-2"
+        >
+          <n-input
+            type="email"
+            placeholder="exemplo@email.com"
+            v-model:value="formData.email.val"
+            size="large"
+            @input="formData.email.err = false; formData.email.errVal = ''"
+          >
+            <template #prefix>
+              <n-icon size="18" depth="3" class="mr-1.5"><MailOutline /></n-icon>
+            </template>
+          </n-input>
+        </n-form-item>
       </div>
 
-      <div v-if="currentStep === 2" class="d-flex flex-column ga-3 w-100">
-        <div class="text-center mb-2">
-          <h3 class="text-h6 mb-1">Informações de acesso</h3>
-          <p class="text-body-2 text-medium-emphasis">
-            Escolha um nome de usuário e e-mail para sua conta.
-          </p>
-        </div>
-
-        <v-text-field
-          label="Nome de Usuário"
-          v-model="formData.username.val"
-          :error="formData.username.err"
-          :error-messages="formData.username.errVal"
-          variant="outlined"
-          @input="formData.username.err = false; formData.username.errVal = ''"
-        />
-
-        <v-text-field
-          type="email"
-          label="Seu e-mail"
-          placeholder="exemplo@email.com"
-          v-model="formData.email.val"
-          :error="formData.email.err"
-          :error-messages="formData.email.errVal"
-          variant="outlined"
-          @input="formData.email.err = false; formData.email.errVal = ''"
-        />
-      </div>
-
-      <div v-if="currentStep === 3" class="d-flex flex-column ga-3 w-100">
-        <div class="text-center mb-2">
-          <h3 class="text-h6 mb-1">Verificação de e-mail</h3>
-          <p class="text-body-2 text-medium-emphasis">
+      <!-- Step 2: Verificação de e-mail (Código) -->
+      <div v-if="currentStep === 2" class="flex flex-col gap-4 w-full">
+        <div class="step-header text-center">
+          <h3 class="step-title m-0 mb-1">Verificação de e-mail</h3>
+          <p class="step-subtitle m-0">
             Código de verificação enviado para <strong>{{ formData.email.val }}</strong>
           </p>
         </div>
 
-        <v-container class="py-0">
-          <v-otp-input
-            v-model="formData.verifyCode.val"
-            aria-required="true"
-            :error="formData.verifyCode.err"
-          />
+        <div class="w-full max-w-[280px] mx-auto">
+          <n-form-item
+            :validation-status="formData.verifyCode.err ? 'error' : undefined"
+            :feedback="formData.verifyCode.errVal"
+            :show-feedback="!!formData.verifyCode.errVal"
+            class="mb-3 w-full"
+          >
+            <n-input-otp
+              v-model:value="formData.verifyCode.val"
+              size="large"
+              class="otp-input text-center"
+            />
+          </n-form-item>
+        </div>
 
-          <div v-if="formData.verifyCode.err" class="text-center mt-2">
-            <span class="text-body-2 text-error">
-              {{ formData.verifyCode.errVal }}
-            </span>
-          </div>
-        </v-container>
-
-        <div class="text-center mt-2">
-          <span class="text-body-2 text-medium-emphasis">
+        <div class="text-center mb-1">
+          <span class="step-subtitle">
             Não recebeu o código?
           </span>
-          <v-btn
-            color="primary"
-            variant="text"
+          <n-button
+            text
+            type="primary"
             size="small"
-            @click="loaderController(() => prepareVerifyCode(true))"
+            class="ml-1"
             :disabled="loading"
-            class="ml-1 text-none font-weight-bold"
+            @click="loaderController(() => prepareVerifyCode(true))"
           >
             Reenviar código
-          </v-btn>
+          </n-button>
         </div>
       </div>
 
-      <div v-if="currentStep === 4" class="d-flex flex-column ga-3 w-100">
-        <div class="text-center mb-2">
-          <h3 class="text-h6 mb-1">Defina sua senha</h3>
-          <p class="text-body-2 text-medium-emphasis">
+      <!-- Step 3: Definição de senha -->
+      <div v-if="currentStep === 3" class="flex flex-col w-full gap-1">
+        <div class="step-header text-center mb-2">
+          <h3 class="step-title m-0 mb-1">Defina sua senha</h3>
+          <p class="step-subtitle m-0">
             Crie uma senha segura para proteger seu acesso.
           </p>
         </div>
 
-        <v-text-field
-          :type="showPassword ? 'text' : 'password'"
+        <n-form-item
           label="Sua senha"
-          v-model="formData.passwd1.val"
-          :error="formData.passwd1.err"
-          :error-messages="formData.passwd1.errVal"
-          variant="outlined"
-          class="rounded-pill"
-          :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
-          @click:append-inner="showPassword = !showPassword"
-          @input="formData.passwd1.err = false; formData.passwd1.errVal = ''"
-        />
+          :validation-status="formData.passwd1.err ? 'error' : undefined"
+          :feedback="formData.passwd1.errVal"
+          :show-feedback="!!formData.passwd1.errVal"
+          class="mb-2"
+        >
+          <n-input
+            type="password"
+            show-password-on="click"
+            v-model:value="formData.passwd1.val"
+            placeholder="Escolha uma senha..."
+            size="large"
+            @input="formData.passwd1.err = false; formData.passwd1.errVal = ''"
+          >
+            <template #prefix>
+              <n-icon size="18" depth="3" class="mr-1.5"><LockClosedOutline /></n-icon>
+            </template>
+          </n-input>
+        </n-form-item>
 
-        <v-text-field
-          :type="showPassword ? 'text' : 'password'"
+        <n-form-item
           label="Confirme sua senha"
-          v-model="formData.passwd2.val"
-          :error="formData.passwd2.err"
-          :error-messages="formData.passwd2.errVal"
-          variant="outlined"
-          class="rounded-pill"
-          @input="formData.passwd2.err = false; formData.passwd2.errVal = ''"
-        />
+          :validation-status="formData.passwd2.err ? 'error' : undefined"
+          :feedback="formData.passwd2.errVal"
+          :show-feedback="!!formData.passwd2.errVal"
+          class="mb-2"
+        >
+          <n-input
+            type="password"
+            show-password-on="click"
+            v-model:value="formData.passwd2.val"
+            placeholder="Confirme sua senha..."
+            size="large"
+            @input="formData.passwd2.err = false; formData.passwd2.errVal = ''"
+          >
+            <template #prefix>
+              <n-icon size="18" depth="3" class="mr-1.5"><LockClosedOutline /></n-icon>
+            </template>
+          </n-input>
+        </n-form-item>
       </div>
 
+      <!-- Step 4: Sucesso -->
       <div
-        v-if="currentStep === 5"
-        class="d-flex flex-column align-center justify-center text-center ga-4 w-100 py-8"
+        v-if="currentStep === 4"
+        class="flex flex-col items-center justify-center text-center gap-4 w-full py-8"
       >
-        <v-avatar
-          size="96"
-          color="success"
-          variant="tonal"
+        <n-avatar
+          :size="96"
+          :style="{ backgroundColor: 'var(--color-surface-action)' }"
         >
-          <v-icon
-            icon="check_circle"
+          <n-icon
             size="56"
-          />
-        </v-avatar>
+            color="var(--color-primary)"
+          >
+            <CheckmarkCircleOutline />
+          </n-icon>
+        </n-avatar>
 
         <div>
-          <h2 class="text-h5 font-weight-bold mb-2">
+          <h2 class="success-title m-0 mb-2">
             Conta criada com sucesso!
           </h2>
 
-          <p class="text-body-1 text-medium-emphasis">
+          <p class="success-subtitle m-0">
             Sua conta foi criada com sucesso.
-            Agora você pode fazer login utilizando seu email e senha.
+            Agora você pode fazer login utilizando seu e-mail e senha.
           </p>
         </div>
 
-        <v-btn
-          color="primary"
-          variant="flat"
-          rounded="pill"
+        <n-button
+          type="primary"
+          round
+          size="large"
           @click="router.push({ name: 'Login' })"
         >
           Ir para o login
-        </v-btn>
+        </n-button>
       </div>
     </template>
 
     <template #buttons>
-      <div class="d-flex flex-column ga-2 w-100 mt-4">
-        <v-btn
-          :text="currentStep === 4 ? 'Criar Conta' : 'Avançar'"
-          color="primary"
-          variant="flat"
+      <div v-if="currentStep !== 4" class="flex flex-col gap-3 w-full mt-2">
+        <n-button
+          type="primary"
           block
-          class="text-none rounded-pill"
+          round
+          size="large"
+          attr-type="submit"
           :loading="loading"
-          @click="loaderController(stepActions[currentStep]?.next as any)"
-        />
-        <v-btn
-          variant="text"
-          :text="currentStep === 1 ? 'Cancelar' : 'Voltar'"
-          class="text-none rounded-pill text-medium-emphasis"
+        >
+          {{ currentStep === 3 ? 'Criar Conta' : 'Avançar' }}
+        </n-button>
+        <n-button
+          quaternary
           block
+          round
+          size="large"
           :disabled="loading"
-          @click="stepActions[currentStep]?.back()"
-        />
+          @click="currentStep === 1 ? router.push({ name: 'Login' }) : prevStep()"
+        >
+          {{ currentStep === 1 ? 'Cancelar' : 'Voltar' }}
+        </n-button>
       </div>
     </template>
 
     <template #formInfo>
-      <span class="text-body-2 text-medium-emphasis">
+      <span class="form-info-text">
         Já tem uma conta?
-        <a href="#" class="text-primary font-weight-bold ml-1 text-decoration-none" @click.prevent="router.push({ name: 'Login' })">
+        <a href="#" class="form-link ml-1" @click.prevent="router.push({ name: 'Login' })">
           Fazer login
         </a>
       </span>
@@ -193,207 +248,270 @@
 </template>
 
 <script setup lang="ts">
-import AppFormPage from '@/components/modules/ComponentFormWrapper.vue'
-import { computed, watch, ref } from 'vue'
-import http from '@/utils/http'
-import { default as stepForm, type FieldParams, initField } from '@/utils/form'
-import { useRouter } from 'vue-router'
+import {
+	AtOutline,
+	CheckmarkCircleOutline,
+	LockClosedOutline,
+	MailOutline,
+	PersonOutline,
+} from "@vicons/ionicons5";
+import { computed, ref, watch } from "vue";
+import { useRouter } from "vue-router";
+import AppFormPage from "@/components/modules/ComponentFormWrapper.vue";
+import { type FieldParams, initField, default as stepForm } from "@/utils/form";
+import http from "@/utils/http";
 
 interface Params {
-  nickname: FieldParams,
-  username: FieldParams,
-  email: FieldParams,
-  passwd1: FieldParams,
-  passwd2: FieldParams,
-  verifyCode: FieldParams,
-  accessUUID: string,
-}
-interface FormButtonActions {
-  next: () => Promise<void>,
-  back: () => void,
-}
-interface StepActions {
-  [key: number]: FormButtonActions,
+	nickname: FieldParams;
+	username: FieldParams;
+	email: FieldParams;
+	passwd1: FieldParams;
+	passwd2: FieldParams;
+	verifyCode: FieldParams;
+	accessUUID: string;
 }
 
 const formData = ref<Params>({
-  nickname: initField(),
-  username: initField(),
-  email: initField(),
-  passwd1: initField(),
-  passwd2: initField(),
-  verifyCode: initField(),
-  accessUUID: '',
-})
+	nickname: initField(),
+	username: initField(),
+	email: initField(),
+	passwd1: initField(),
+	passwd2: initField(),
+	verifyCode: initField(),
+	accessUUID: "",
+});
 
-const nicknameValue = computed(() => formData.value.nickname.val)
-const router = useRouter()
-const showPassword = ref(false)
+const nicknameValue = computed(() => formData.value.nickname.val);
+const router = useRouter();
 
-const { currentStep, nextStep, prevStep, loading, loaderController, setFieldError } = stepForm({
-  totalSteps: 5,
-})
-const sentCode = ref(false)
-let sameMail = ''
+const {
+	currentStep,
+	prevStep,
+	goToStep,
+	loading,
+	loaderController,
+	setFieldError,
+} = stepForm({
+	totalSteps: 4,
+});
+
+const sentCode = ref(false);
+let sameMail = "";
 
 watch(nicknameValue, (newNickname) => {
-  if (newNickname !== undefined) {
-    formData.value.username.val = newNickname
-      .toLowerCase()
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // Remove acentos
-      .replace(/[^a-z0-9_.]/g, '')
-      .replace(/\s+/g, '')
-  }
-})
+	if (newNickname !== undefined) {
+		formData.value.username.val = newNickname
+			.toLowerCase()
+			.normalize("NFD")
+			.replace(/[\u0300-\u036f]/g, "") // Remove acentos
+			.replace(/[^a-z0-9_.]/g, "")
+			.replace(/\s+/g, "");
+	}
+});
 
-// Modificado para retornar boolean para controle de fluxo seguro
 const verifyIfUserExists = async (): Promise<boolean> => {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  let hasError = false
-
-  if (!formData.value.username.val) {
-    setFieldError(formData.value.username, "Nome de usuário é obrigatório")
-    hasError = true
-  }
-  if (!formData.value.email.val) {
-    setFieldError(formData.value.email, "E-mail é obrigatório")
-    hasError = true
-  } else if (!emailRegex.test(formData.value.email.val)) {
-    setFieldError(formData.value.email, "E-mail inválido")
-    hasError = true
-  }
-
-  if (hasError) return false
-
-  try {
-    await http.get({
-      type: 'database',
-      route: 'getUserBasics',
-      querys: { login: formData.value.username.val },
-    })
-    setFieldError(formData.value.username, "Este nome de usuário já está sendo utilizado")
-    return false
-  } catch (err: any) {
-    if (err?.status === 404) {
-      try {
-        await http.get({
-          type: 'database',
-          route: 'getUserBasics',
-          querys: { login: formData.value.email.val },
-        })
-        setFieldError(formData.value.email, "Este e-mail já está sendo utilizado")
-        return false
-      } catch (emailErr: any) {
-        if (emailErr?.status === 404) {
-          return true // Ambos usuário e email livres
-        } else {
-          setFieldError(formData.value.email, emailErr.message)
-          return false
-        }
-      }
-    } else {
-      setFieldError(formData.value.username, err.message)
-      return false
-    }
-  }
-}
+	try {
+		await http.get({
+			type: "database",
+			route: "getUserBasics",
+			querys: { login: formData.value.username.val },
+		});
+		setFieldError(
+			formData.value.username,
+			"Este nome de usuário já está sendo utilizado",
+		);
+		return false;
+	} catch (err: any) {
+		if (err?.status === 404) {
+			try {
+				await http.get({
+					type: "database",
+					route: "getUserBasics",
+					querys: { login: formData.value.email.val },
+				});
+				setFieldError(
+					formData.value.email,
+					"Este e-mail já está sendo utilizado",
+				);
+				return false;
+			} catch (emailErr: any) {
+				if (emailErr?.status === 404) {
+					return true;
+				} else {
+					setFieldError(formData.value.email, emailErr.message);
+					return false;
+				}
+			}
+		} else {
+			setFieldError(formData.value.username, err.message);
+			return false;
+		}
+	}
+};
 
 const prepareVerifyCode = async (resent: boolean = false) => {
-  if (resent || (!sentCode.value && formData.value.email.val !== sameMail)) {
-    try {
-      await http.post(
-        {
-          type: 'database',
-          route: 'setSignupCode',
-        },
-        {
-          email: formData.value.email.val,
-        },
-      )
-      sameMail = formData.value.email.val
-      sentCode.value = true
-      nextStep()
-    } catch (error: any) {
-      setFieldError(formData.value.email, error.message)
-    }
-  } else {
-    nextStep()
-  }
-}
+	if (resent || (!sentCode.value && formData.value.email.val !== sameMail)) {
+		try {
+			await http.post(
+				{
+					type: "database",
+					route: "setSignupCode",
+				},
+				{
+					email: formData.value.email.val,
+				},
+			);
+			sameMail = formData.value.email.val;
+			sentCode.value = true;
+			(window as any).$message?.success(
+				"Código de verificação enviado para seu e-mail!",
+			);
+			goToStep(2);
+		} catch (error: any) {
+			setFieldError(formData.value.email, error.message);
+			(window as any).$message?.error(
+				"Falha ao enviar código: " + (error.message || "Erro desconhecido"),
+			);
+		}
+	} else {
+		goToStep(2);
+	}
+};
 
-const verifySecureCode = async () => {
-  if (!formData.value.verifyCode.val) {
-    setFieldError(formData.value.verifyCode, "Por favor, insira o código de verificação.")
-    return
-  }
-  try {
-    const { accessUUID } = await http.post(
-      {
-        type: 'database',
-        route: 'validateSecureSession',
-      },
-      {
-        secureToken: formData.value.verifyCode.val,
-        tokenId: formData.value.email.val,
-      },
-    )
-    formData.value.accessUUID = accessUUID
-    nextStep()
-  } catch (err: any) {
-    setFieldError(formData.value.verifyCode, err.message || "Código inválido")
-  }
-}
+const handleStep1Submit = async () => {
+	const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+	let hasError = false;
 
-const signupUser = async () => {
-  if (!formData.value.passwd1.val) {
-    setFieldError(formData.value.passwd1, 'A senha é obrigatória')
-    return
-  }
-  if (formData.value.passwd1.val !== formData.value.passwd2.val) {
-    setFieldError(formData.value.passwd2, 'As senhas não coincidem!')
-    return
-  }
+	if (!formData.value.nickname.val?.trim()) {
+		setFieldError(formData.value.nickname, "Como podemos te chamar?");
+		hasError = true;
+	}
+	if (!formData.value.username.val?.trim()) {
+		setFieldError(formData.value.username, "Nome de usuário é obrigatório.");
+		hasError = true;
+	}
+	if (!formData.value.email.val?.trim()) {
+		setFieldError(formData.value.email, "E-mail é obrigatório.");
+		hasError = true;
+	} else if (!emailRegex.test(formData.value.email.val)) {
+		setFieldError(formData.value.email, "E-mail inválido.");
+		hasError = true;
+	}
 
-  try {
-    await http.post(
-      {
-        type: 'database',
-        route: 'setUser',
-      },
-      {
-        nickname: formData.value.nickname.val,
-        username: formData.value.username.val,
-        email: formData.value.email.val,
-        password: formData.value.passwd1.val,
-        accessUUID: formData.value.accessUUID,
-      },
-    )
-    nextStep()
-  } catch (error: any) {
-    setFieldError(formData.value.passwd1, error.message)
-  }
-}
+	if (hasError) return;
 
-const handleStep1Next = async () => {
-  if (!formData.value.nickname.val?.trim()) {
-    setFieldError(formData.value.nickname, "Como podemos te chamar?")
-    return
-  }
-  nextStep()
-}
+	const isValid = await verifyIfUserExists();
+	if (isValid) {
+		await prepareVerifyCode();
+	}
+};
 
-const handleStep2Next = async () => {
-  const isValid = await verifyIfUserExists()
-  if (isValid) {
-    await prepareVerifyCode()
-  }
-}
+const handleStep2Submit = async () => {
+	const codeValue = Array.isArray(formData.value.verifyCode.val)
+		? formData.value.verifyCode.val.join("")
+		: formData.value.verifyCode.val;
 
-const stepActions: StepActions = {
-  1: { next: handleStep1Next, back: () => { router.push({ name: 'Login' }) } },
-  2: { next: handleStep2Next, back: prevStep },
-  3: { next: verifySecureCode, back: prevStep },
-  4: { next: signupUser, back: prevStep },
-  5: { next: async () => { await router.push({ name: 'Login' }) }, back: prevStep },
-}
+	if (!codeValue || codeValue.trim() === "") {
+		setFieldError(
+			formData.value.verifyCode,
+			"Por favor, insira o código de verificação.",
+		);
+		return;
+	}
+
+	try {
+		const { accessUUID } = await http.post(
+			{
+				type: "database",
+				route: "validateSecureSession",
+			},
+			{
+				secureToken: codeValue,
+				tokenId: formData.value.email.val,
+			},
+		);
+		formData.value.accessUUID = accessUUID;
+		(window as any).$message?.success("Código verificado com sucesso!");
+		goToStep(3);
+	} catch (err: any) {
+		setFieldError(formData.value.verifyCode, err.message || "Código inválido");
+		(window as any).$message?.error(
+			err.message || "Código inválido. Tente novamente.",
+		);
+	}
+};
+
+const handleStep3Submit = async () => {
+	let hasError = false;
+
+	if (!formData.value.passwd1.val) {
+		setFieldError(formData.value.passwd1, "A senha é obrigatória.");
+		hasError = true;
+	}
+	if (!formData.value.passwd2.val) {
+		setFieldError(formData.value.passwd2, "Confirme sua senha.");
+		hasError = true;
+	} else if (formData.value.passwd1.val !== formData.value.passwd2.val) {
+		setFieldError(formData.value.passwd2, "As senhas não coincidem!");
+		hasError = true;
+	}
+
+	if (hasError) return;
+
+	try {
+		await http.post(
+			{
+				type: "database",
+				route: "setUser",
+			},
+			{
+				nickname: formData.value.nickname.val,
+				username: formData.value.username.val,
+				email: formData.value.email.val,
+				password: formData.value.passwd1.val,
+				accessUUID: formData.value.accessUUID,
+			},
+		);
+
+		(window as any).$message?.success("Conta criada com sucesso!");
+		goToStep(4);
+	} catch (err: any) {
+		setFieldError(formData.value.passwd1, err.message || "Erro ao registrar");
+		(window as any).$message?.error(
+			err.message || "Erro ao registrar. Tente novamente.",
+		);
+	}
+};
 </script>
+
+<style scoped>
+.step-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+.step-subtitle {
+  font-size: 13px;
+  opacity: 0.7;
+}
+.otp-input {
+  font-size: 20px;
+  letter-spacing: 4px;
+}
+.success-title {
+  font-size: 20px;
+  font-weight: 700;
+}
+.success-subtitle {
+  font-size: 14px;
+  opacity: 0.7;
+}
+.form-info-text {
+  font-size: 14px;
+  opacity: 0.8;
+}
+.form-link {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+</style>

@@ -1,36 +1,83 @@
 <template>
-  <AppFormPage title="Fazer login" subTitle="Acesse sua conta Creatio" :currentStep="currentStep" :totalSteps="2"
-    @submit="currentStep === 1 ? nextStep() : loaderController(handleLogin)">
+  <AppFormPage
+    title="Fazer login"
+    subTitle="Acesse sua conta Creatio"
+    :currentStep="1"
+    :totalSteps="1"
+    @submit="loaderController(handleLogin)"
+  >
     <template #form>
-      <div v-if="currentStep === 1" class="d-flex flex-column w-100 ga-4">
-        <v-text-field label="Usuário ou e-mail"
-          v-model="formData.login.val" :error="formData.login.err" :error-messages="formData.login.errVal"
-          variant="outlined" hide-details="auto" rounded="pill" />
-      </div>
-      <div v-else-if="currentStep === 2" class="d-flex flex-column w-100 ga-2">
-        <v-password-field label="Senha" aria-required="true"
-          v-model="formData.password.val" :error="formData.password.err" :error-messages="formData.password.errVal"
-          variant="outlined" hide-details="auto" rounded="pill" />
-        <v-btn variant="text" text="Esqueceu sua senha?" size="small" class="text-none text-primary px-0 align-self-end font-weight-medium" @click="$router.push({ name: 'PasswordRescue' })" />
+      <div class="flex flex-col w-full gap-2">
+        <n-form-item
+          label="Usuário ou e-mail"
+          :validation-status="formData.login.err ? 'error' : undefined"
+          :feedback="formData.login.errVal"
+          :show-feedback="!!formData.login.errVal"
+          class="mb-3"
+        >
+          <n-input
+            v-model:value="formData.login.val"
+            placeholder="Digite seu usuário ou e-mail..."
+            size="large"
+            @input="formData.login.err = false; formData.login.errVal = ''"
+          >
+            <template #prefix>
+              <n-icon size="18" depth="3" class="mr-1.5"><AtOutline /></n-icon>
+            </template>
+          </n-input>
+        </n-form-item>
+
+        <n-form-item
+          label="Senha"
+          :validation-status="formData.password.err ? 'error' : undefined"
+          :feedback="formData.password.errVal"
+          :show-feedback="!!formData.password.errVal"
+          class="mb-2"
+        >
+          <n-input
+            type="password"
+            show-password-on="click"
+            v-model:value="formData.password.val"
+            placeholder="Digite sua senha..."
+            size="large"
+            @input="formData.password.err = false; formData.password.errVal = ''"
+          >
+            <template #prefix>
+              <n-icon size="18" depth="3" class="mr-1.5"><LockClosedOutline /></n-icon>
+            </template>
+          </n-input>
+        </n-form-item>
+
+        <n-button
+          text
+          type="primary"
+          size="small"
+          class="forgot-pwd-btn self-end -mt-1 mb-2"
+          @click="$router.push({ name: 'PasswordRescue' })"
+        >
+          Esqueceu sua senha?
+        </n-button>
       </div>
     </template>
 
     <template #buttons>
-      <template v-if="currentStep === 1">
-        <v-btn text="Avançar" color="primary" variant="flat" block class="text-none rounded-pill" type="submit" autofocus @click="nextStep()" />
-      </template>
-      <template v-else-if="currentStep === 2">
-        <div class="d-flex flex-column ga-2 w-100">
-          <v-btn text="Entrar" color="primary" variant="flat" block class="text-none rounded-pill" type="submit" autofocus @click="loaderController(handleLogin)" :loading="loading" />
-          <v-btn variant="text" text="Voltar" class="text-none rounded-pill text-medium-emphasis" block @click="prevStep()" />
-        </div>
-      </template>
+      <n-button
+        type="primary"
+        block
+        round
+        size="large"
+        attr-type="submit"
+        autofocus
+        :loading="loading"
+      >
+        Entrar
+      </n-button>
     </template>
 
     <template #formInfo>
-      <span class="text-body-2 text-medium-emphasis">
+      <span class="form-info-text">
         Novo por aqui?
-        <a href="#" class="text-primary font-weight-bold ml-1 text-decoration-none" @click.prevent="$router.push({ name: 'Signup' })">
+        <a href="#" class="form-link ml-1" @click.prevent="$router.push({ name: 'Signup' })">
           Criar conta
         </a>
       </span>
@@ -39,53 +86,84 @@
 </template>
 
 <script setup lang="ts">
-import AppFormPage from '@/components/modules/ComponentFormWrapper.vue'
-import { ref } from 'vue'
-import { useRoute } from 'vue-router'
-import http from '@/utils/http'
-import { default as stepForm, type FieldParams, initField } from "@/utils/form"
+import { AtOutline, LockClosedOutline } from "@vicons/ionicons5";
+import { ref } from "vue";
+import { useRoute } from "vue-router";
+import AppFormPage from "@/components/modules/ComponentFormWrapper.vue";
+import { type FieldParams, initField, default as stepForm } from "@/utils/form";
+import http from "@/utils/http";
 
-const { currentStep, nextStep, prevStep, pageRedirect, setFieldError, loading, loaderController } = stepForm({ totalSteps: 2 })
+const {
+	pageRedirect,
+	setFieldError,
+	loading,
+	loaderController,
+} = stepForm({ totalSteps: 1 });
 
 interface Params {
-  login: FieldParams,
-  password: FieldParams
+	login: FieldParams;
+	password: FieldParams;
 }
 
 // Dados do formulário
-const formData = ref<Params>({ login: initField(), password: initField() })
-const route = useRoute()
-const redirect = route.query.redirect || ''
+const formData = ref<Params>({ login: initField(), password: initField() });
+const route = useRoute();
+const redirect = route.query.redirect || "";
 
 const handleLogin = async () => {
-  try {
-    if (formData.value.login.val === '') {
-      prevStep()
-      setFieldError(formData.value.login, "Informe um usuário")
-      return
-    }
+	let hasError = false;
+	if (!formData.value.login.val?.trim()) {
+		setFieldError(formData.value.login, "Informe seu usuário ou e-mail.");
+		hasError = true;
+	}
 
-    if (formData.value.password.val === '') {
-      setFieldError(formData.value.password, 'Informe uma senha')
-      return
-    }
+	if (!formData.value.password.val) {
+		setFieldError(formData.value.password, "Informe sua senha.");
+		hasError = true;
+	}
 
-    await http.post(
-      {
-        type: 'database',
-        route: 'setLogin',
-      },
-      {
-        type: 'traditional',
-        login: formData.value.login.val,
-        password: formData.value.password.val,
-      },
-    )
+	if (hasError) return;
 
-    const query = redirect ? { path: redirect } : { name: 'Home' }
-    pageRedirect(query)
-  } catch (error) {
-    setFieldError(formData.value.password, "Usuário ou senha incorretos.")
-  }
-}
+	try {
+		await http.post(
+			{
+				type: "database",
+				route: "setLogin",
+			},
+			{
+				type: "traditional",
+				login: formData.value.login.val,
+				password: formData.value.password.val,
+			},
+		);
+
+		// Popula o Pinia com os dados do usuário ANTES de redirecionar.
+		// Sem isso, o guard do router (checkAuth) ainda lê isAuth=false e bloqueia a navegação.
+		await http.auth.isAuthenticated();
+
+		const query = redirect ? { path: redirect } : { name: "CodeNew" };
+		(window as any).$message?.success("Login efetuado com sucesso!");
+		pageRedirect(query);
+	} catch (error) {
+		setFieldError(formData.value.password, "Usuário ou senha incorretos.");
+		(window as any).$message?.error(
+			"Falha ao autenticar. Verifique suas credenciais.",
+		);
+	}
+};
 </script>
+
+<style scoped>
+.forgot-pwd-btn {
+  font-weight: 500;
+}
+.form-info-text {
+  font-size: 14px;
+  opacity: 0.8;
+}
+.form-link {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+</style>

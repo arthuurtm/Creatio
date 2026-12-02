@@ -1,298 +1,312 @@
 <template>
-  <div class="user-profile-view bg-background py-6 py-md-10 fill-height">
-    <v-container class="max-width-1000 mx-auto">
-      
-      <!-- SKELETON LOADERS -->
-      <div v-if="loading || loadingUser">
-        <v-card class="pa-6 mb-6 border-sm" color="surface">
-          <v-row align="center">
-            <v-col cols="auto">
-              <v-skeleton-loader type="avatar" size="100" class="rounded-0" />
-            </v-col>
-            <v-col>
-              <v-skeleton-loader type="heading" width="200" />
-              <v-skeleton-loader type="subtitle" width="120" class="mt-2" />
-            </v-col>
-          </v-row>
-        </v-card>
-      </div>
+  <div class="user-profile-view py-8 px-4 sm:px-6 max-w-5xl mx-auto min-h-full">
+    <!-- SKELETON LOADERS -->
+    <div v-if="loadingUser" class="flex flex-col gap-6">
+      <n-card class="card-rounded p-4">
+        <div class="flex items-center gap-6">
+          <n-skeleton circle class="!h-24 !w-24 shrink-0" />
+          <div class="flex flex-col gap-3 grow">
+            <n-skeleton text style="width: 40%; height: 28px;" />
+            <n-skeleton text style="width: 20%; height: 18px;" />
+            <n-skeleton text style="width: 30%; height: 16px;" />
+          </div>
+        </div>
+      </n-card>
 
-      <!-- MAIN PROFILE BOX -->
-      <div v-else-if="profileUser">
-        
-        <!-- Header Profile Card -->
-        <v-card
-          class="pa-6 mb-6 border-sm steam-profile-header position-relative overflow-hidden"
-          color="surface"
+      <n-card class="card-rounded p-6">
+        <n-skeleton text style="width: 25%; height: 22px; margin-bottom: 24px;" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <n-skeleton height="120px" class="skeleton-rounded" />
+          <n-skeleton height="120px" class="skeleton-rounded" />
+        </div>
+      </n-card>
+    </div>
+
+    <!-- USER NOT FOUND / ERROR -->
+    <div v-else-if="userNotFound || !profileUser" class="py-16">
+      <n-result
+        status="404"
+        title="Usuário não encontrado"
+        :description="`O perfil @${usernameParam} não existe ou foi removido.`"
+      >
+        <template #footer>
+          <n-button type="primary" round @click="router.push({ name: 'CodeProjects' })">
+            Voltar aos projetos
+          </n-button>
+        </template>
+      </n-result>
+    </div>
+
+    <!-- MAIN PROFILE VIEW -->
+    <div v-else class="flex flex-col gap-6">
+      <!-- Profile Header Card -->
+      <n-card class="card-rounded" :bordered="true">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div class="flex items-center gap-5">
+            <!-- Avatar -->
+            <n-avatar
+              :size="88"
+              class="profile-avatar shrink-0"
+              :style="{ backgroundColor: 'var(--color-primary)' }"
+            >
+              <img
+                v-if="avatarUrl"
+                :src="avatarUrl"
+                :alt="profileUser.nickname || profileUser.username"
+                class="profile-avatar-img w-full h-full"
+              />
+              <span v-else>
+                {{ (profileUser.nickname || profileUser.username)?.charAt(0).toUpperCase() }}
+              </span>
+            </n-avatar>
+
+            <!-- User Info -->
+            <div class="flex flex-col">
+              <h1 class="profile-name m-0">
+                {{ profileUser.nickname || profileUser.username }}
+              </h1>
+              <span class="profile-handle mt-1">
+                @{{ profileUser.username }}
+              </span>
+
+              <!-- Estatísticas reais vindas das rotas -->
+              <div class="profile-stats flex items-center gap-4 mt-3">
+                <span class="flex items-center gap-1.5">
+                  <n-icon size="15"><CodeOutline /></n-icon>
+                  <strong>{{ projects.length }}</strong> {{ projects.length === 1 ? 'projeto' : 'projetos' }}
+                </span>
+                <span v-if="lastActivityDate" class="flex items-center gap-1.5">
+                  <n-icon size="15"><TimeOutline /></n-icon>
+                  Última alteração: {{ lastActivityDate }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ação para o proprietário da conta -->
+          <div v-if="isOwner" class="flex items-center gap-2 self-stretch sm:self-auto justify-end">
+            <n-button
+              type="primary"
+              round
+              size="medium"
+              @click="router.push({ name: 'CodeNew' })"
+            >
+              <template #icon>
+                <n-icon><AddOutline /></n-icon>
+              </template>
+              Novo Projeto
+            </n-button>
+          </div>
+        </div>
+      </n-card>
+
+      <!-- Projects Section -->
+      <n-card class="card-rounded" :bordered="true" content-style="padding: 24px;">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+          <div class="flex items-center gap-2">
+            <h2 class="section-title m-0">Projetos públicos</h2>
+            <n-tag size="small" round :bordered="false" type="primary">
+              {{ filteredProjects.length }}
+            </n-tag>
+          </div>
+
+          <!-- Filtro de busca se houver projetos -->
+          <div v-if="projects.length > 2" class="w-full sm:w-64">
+            <n-input
+              v-model:value="searchQuery"
+              placeholder="Buscar projetos..."
+              size="small"
+              clearable
+              round
+            >
+              <template #prefix>
+                <n-icon size="14" depth="3"><SearchOutline /></n-icon>
+              </template>
+            </n-input>
+          </div>
+        </div>
+
+        <!-- Skeletons de carregamento dos projetos -->
+        <div v-if="loadingProjects" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <n-skeleton height="130px" class="skeleton-rounded" />
+          <n-skeleton height="130px" class="skeleton-rounded" />
+        </div>
+
+        <!-- Estado vazio -->
+        <n-empty
+          v-else-if="filteredProjects.length === 0"
+          :title="searchQuery ? 'Nenhum projeto encontrado com este termo' : 'Nenhum projeto publicado'"
+          :description="searchQuery ? 'Tente buscar com outro termo.' : 'Este usuário ainda não criou nenhum projeto público.'"
+          class="py-12"
         >
-          <v-row align="center" justify="space-between" class="ga-4">
-            <v-col cols="12" md="7" class="d-flex flex-column flex-sm-row align-center align-sm-start ga-6 text-center text-sm-left">
-              <!-- Square Steam Avatar with status glow border -->
-              <div class="steam-avatar-container">
-                <v-avatar
-                  size="110"
-                  rounded="0"
-                  class="steam-avatar border-sm"
-                  :class="isOnline ? 'border-success' : 'border-secondary'"
-                  style="border-width: 3px !important;"
-                >
-                  <v-img :src="profileUser.profilePicture || ''" cover>
-                    <template #placeholder>
-                      <div class="d-flex align-center justify-center fill-height bg-surface-container text-h3 text-primary font-weight-bold">
-                        {{ profileUser.name?.charAt(0).toUpperCase() || profileUser.username?.charAt(0).toUpperCase() }}
-                      </div>
-                    </template>
-                  </v-img>
-                </v-avatar>
-              </div>
+          <template #icon>
+            <n-icon size="48" depth="3"><FolderOpenOutline /></n-icon>
+          </template>
+          <template #extra v-if="isOwner && !searchQuery">
+            <n-button type="primary" round size="small" @click="router.push({ name: 'CodeNew' })">
+              Criar meu primeiro projeto
+            </n-button>
+          </template>
+        </n-empty>
 
-              <!-- User Info -->
-              <div class="flex-grow-1 pt-1">
-                <h1 class="text-h4 font-weight-bold text-high-emphasis tracking-tight mb-1">
-                  {{ profileUser.name || profileUser.username }}
-                </h1>
-                <div class="text-subtitle-1 text-primary font-weight-medium mb-3">
-                  @{{ profileUser.username }}
-                </div>
-                
-                <!-- Status text -->
-                <div class="d-flex align-center justify-center justify-sm-start ga-2">
-                  <div class="status-indicator" :class="isOnline ? 'bg-success' : 'bg-secondary'"></div>
-                  <span class="text-caption font-weight-bold text-uppercase" :class="isOnline ? 'text-success' : 'text-medium-emphasis'">
-                    {{ isOnline ? 'Online / Desenvolvendo' : 'Offline' }}
-                  </span>
-                </div>
-              </div>
-            </v-col>
+        <!-- Grid de Projetos -->
+        <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div
+            v-for="project in filteredProjects"
+            :key="project.id"
+            class="project-item-card"
+            :class="{ 'is-clickable': isOwner }"
+            @click="isOwner ? router.push({ name: 'CodeEdit', params: { id: project.id } }) : undefined"
+          >
+            <div class="flex items-start justify-between gap-3 mb-2">
+              <h3 class="project-card-title m-0 grow">
+                {{ project.title }}
+              </h3>
+              <n-tag size="small" round type="primary" :bordered="false" class="project-card-version shrink-0">
+                v{{ project.version || '0.1.0' }}
+              </n-tag>
+            </div>
 
-            <!-- Steam Level circular badge -->
-            <v-col cols="12" md="4" class="d-flex flex-column align-center justify-center text-center">
-              <div class="steam-level-box pa-3 rounded-sm border-sm bg-background w-100 max-width-180">
-                <div class="text-caption text-medium-emphasis text-uppercase font-weight-bold mb-1">Nível</div>
-                <div class="d-flex align-center justify-center ga-2">
-                  <v-avatar size="32" color="primary" class="font-weight-bold text-subtitle-2 rounded-circle">
-                    {{ developerLevel }}
-                  </v-avatar>
-                  <span class="text-body-2 font-weight-bold text-high-emphasis">Desenvolvedor</span>
-                </div>
-              </div>
-            </v-col>
-          </v-row>
-        </v-card>
+            <p class="project-card-desc m-0 mb-4 grow">
+              {{ project.description || 'Sem descrição informada.' }}
+            </p>
 
-        <!-- Body layout splits -->
-        <v-row>
-          <!-- Left Main Area: Featured Project + Project List -->
-          <v-col cols="12" md="8" class="d-flex flex-column ga-6">
-            
-            <!-- Featured Project Showcase -->
-            <v-card v-if="featuredProject" class="border-sm" color="surface">
-              <div class="px-6 py-4 border-b bg-surface-container d-flex align-center justify-space-between">
-                <h3 class="text-subtitle-2 font-weight-bold text-primary text-uppercase tracking-wider">> Destaque de Código</h3>
-                <v-chip size="x-small" color="success" variant="flat" rounded="xs" class="font-weight-bold">MAIS RECENTE</v-chip>
-              </div>
+            <div class="project-card-footer flex items-center justify-between pt-3 mt-auto">
+              <span class="flex items-center gap-1">
+                <n-icon size="13"><TimeOutline /></n-icon>
+                {{ formatDate(project.updatedAt || project.createdAt) }}
+              </span>
 
-              <div class="pa-6">
-                <h2 class="text-h5 font-weight-bold text-high-emphasis mb-2">
-                  {{ featuredProject.title }}
-                </h2>
-                <div class="text-caption text-medium-emphasis mb-4">
-                  Última alteração em {{ formatDate(featuredProject.updatedAt || featuredProject.createdAt) }}
-                </div>
-                <p class="text-body-2 text-medium-emphasis mb-6">
-                  {{ featuredProject.description || "Este projeto não possui uma descrição cadastrada." }}
-                </p>
-
-                <div class="d-flex flex-wrap align-center justify-space-between ga-4">
-                  <div class="d-flex ga-4 text-caption text-medium-emphasis">
-                    <span>Versão: <strong class="text-high-emphasis">v{{ featuredProject.version || '1.0.0' }}</strong></span>
-                  </div>
-                  <v-btn
-                    color="success"
-                    size="small"
-                    prepend-icon="play_arrow"
-                    class="text-none font-weight-bold"
-                    @click="router.push({ name: 'CodeEdit', params: { id: featuredProject.id } })"
-                  >
-                    Abrir no Editor
-                  </v-btn>
-                </div>
-              </div>
-            </v-card>
-
-            <!-- Other Projects list -->
-            <v-card class="border-sm" color="surface">
-              <div class="px-6 py-4 border-b bg-surface-container">
-                <h3 class="text-subtitle-2 font-weight-bold text-primary text-uppercase tracking-wider">> Todos os códigos ({{ myProjects.length }})</h3>
-              </div>
-              
-              <div class="pa-6">
-                <v-empty-state
-                  v-if="myProjects.length === 0"
-                  title="Nenhum código encontrado"
-                  text="Este usuário ainda não criou nenhum projeto de código."
-                  icon="code"
-                  density="compact"
-                />
-
-                <v-row v-slot:default v-else dense>
-                  <v-col
-                    v-for="proj in myProjects"
-                    :key="proj.id"
-                    cols="12"
-                    sm="6"
-                  >
-                    <v-card
-                      variant="outlined"
-                      class="pa-4 rounded-xs cursor-pointer hover-card d-flex flex-column h-100"
-                      color="secondary"
-                      @click="router.push({ name: 'CodeEdit', params: { id: proj.id } })"
-                    >
-                      <div class="d-flex align-start justify-space-between mb-2">
-                        <div class="text-body-1 font-weight-bold text-truncate pr-2" style="max-width: 180px;">
-                          {{ proj.title }}
-                        </div>
-                        <v-chip size="x-small" variant="outlined" color="primary" rounded="xs">
-                          v{{ proj.version || '1.0.0' }}
-                        </v-chip>
-                      </div>
-                      <div class="text-caption text-medium-emphasis mb-4 text-truncate">
-                        {{ proj.description || 'Sem descrição' }}
-                      </div>
-                      <v-spacer />
-                      <div class="text-caption opacity-60 text-right mt-1">
-                        Modificado: {{ formatDateShort(proj.updatedAt || proj.createdAt) }}
-                      </div>
-                    </v-card>
-                  </v-col>
-                </v-row>
-              </div>
-            </v-card>
-
-          </v-col>
-
-          <!-- Right Sidebar: Statistics -->
-          <v-col cols="12" md="4" class="d-flex flex-column ga-6">
-            
-            <v-card class="pa-6 border-sm" color="surface">
-              <h3 class="text-subtitle-2 font-weight-bold text-primary text-uppercase tracking-wider mb-4">> Estatísticas</h3>
-              
-              <div class="d-flex flex-column ga-4">
-                <div class="d-flex align-center justify-space-between border-b pb-2">
-                  <div class="text-body-2 text-medium-emphasis">Projetos Criados</div>
-                  <div class="text-h6 font-weight-bold text-high-emphasis">{{ myProjects.length }}</div>
-                </div>
-
-                <div class="d-flex align-center justify-space-between border-b pb-2">
-                  <div class="text-body-2 text-medium-emphasis">Nível Desenvolvedor</div>
-                  <div class="text-h6 font-weight-bold text-high-emphasis">{{ developerLevel }}</div>
-                </div>
-
-                <div class="d-flex align-center justify-space-between pb-2">
-                  <div class="text-body-2 text-medium-emphasis">Último Acesso</div>
-                  <div class="text-body-2 font-weight-bold text-high-emphasis">{{ lastUpdatedText }}</div>
-                </div>
-              </div>
-            </v-card>
-
-            <!-- Steam Group-like Card -->
-            <v-card class="pa-6 border-sm" color="surface">
-              <h3 class="text-subtitle-2 font-weight-bold text-primary text-uppercase tracking-wider mb-2">> Grupo Principal</h3>
-              <div class="d-flex align-center ga-3 mt-2">
-                <v-avatar color="primary" class="rounded-sm" size="44">
-                  <v-icon color="white">hub</v-icon>
-                </v-avatar>
-                <div>
-                  <div class="text-body-2 font-weight-bold text-high-emphasis">Creatio Developers</div>
-                  <div class="text-caption text-medium-emphasis">Membros Oficiais</div>
-                </div>
-              </div>
-            </v-card>
-
-          </v-col>
-        </v-row>
-
-      </div>
-    </v-container>
+              <span v-if="isOwner" class="project-card-action flex items-center gap-1">
+                Editar
+              </span>
+            </div>
+          </div>
+        </div>
+      </n-card>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
+import {
+  CodeOutline,
+  TimeOutline,
+  AddOutline,
+  FolderOpenOutline,
+  SearchOutline,
+} from "@vicons/ionicons5";
 import { useRouter } from "vue-router";
 import { useUserStore } from "@/stores";
 import { http } from "@/utils";
 import type { ProjectAttributes } from "@projeto/types";
 
+interface PublicUserProfile {
+  id: number;
+  username: string;
+  nickname: string | null;
+  profilePic?: string | null;
+  profilePicture?: string | null;
+}
+
 const props = defineProps<{ username?: string }>();
 const userStore = useUserStore();
 const router = useRouter();
 
-const profileUser = ref<any>(null);
+const profileUser = ref<PublicUserProfile | null>(null);
 const loadingUser = ref(true);
+const userNotFound = ref(false);
 
-const projectsLoading = ref(true);
-const loading = computed(() => projectsLoading.value);
-const myProjects = ref<ProjectAttributes[]>([]);
+const projects = ref<ProjectAttributes[]>([]);
+const loadingProjects = ref(false);
+const searchQuery = ref("");
 
-// Status online simulado
-const isOnline = computed(() => {
-  if (!profileUser.value) return false;
-  if (profileUser.value.id === userStore.id) return true;
-  return myProjects.value.some(p => {
-    const elapsed = Date.now() - new Date(p.updatedAt).getTime();
-    return elapsed < 24 * 60 * 60 * 1000;
+const usernameParam = computed(() => props.username || userStore.username);
+
+const avatarUrl = computed(() => {
+  return profileUser.value?.profilePic || profileUser.value?.profilePicture || undefined;
+});
+
+const isOwner = computed(() => {
+  return !!userStore.id && profileUser.value?.id === userStore.id;
+});
+
+const filteredProjects = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase();
+  if (!query) return projects.value;
+  return projects.value.filter((p) => {
+    const titleMatch = p.title?.toLowerCase().includes(query);
+    const descMatch = p.description?.toLowerCase().includes(query);
+    return titleMatch || descMatch;
   });
 });
 
-const developerLevel = computed(() => {
-  return Math.floor(myProjects.value.length * 3) + 1;
+const lastActivityDate = computed(() => {
+  if (!projects.value.length) return "";
+  const dates = projects.value
+    .map((p) => new Date(p.updatedAt || p.createdAt).getTime())
+    .filter((t) => !isNaN(t));
+  if (!dates.length) return "";
+  return formatDate(new Date(Math.max(...dates)));
 });
 
-const featuredProject = computed(() => {
-  if (myProjects.value.length === 0) return null;
-  return [...myProjects.value].sort(
-    (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
-  )[0];
-});
+function formatDate(dateVal: any) {
+  if (!dateVal) return "";
+  try {
+    const d = new Date(dateVal);
+    return new Intl.DateTimeFormat("pt-BR", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }).format(d);
+  } catch {
+    return String(dateVal);
+  }
+}
 
 async function loadProfileUser() {
-  if (!props.username || props.username === userStore.username) {
-    profileUser.value = {
-      id: userStore.id,
-      username: userStore.username,
-      name: userStore.name,
-      profilePicture: userStore.profilePicture,
-    };
-    loadingUser.value = false;
+  const targetUsername = props.username;
+
+  // Se nenhum username foi passado ou se for o do usuário logado
+  if (!targetUsername || targetUsername === userStore.username) {
     if (userStore.id) {
+      profileUser.value = {
+        id: userStore.id,
+        username: userStore.username,
+        nickname: userStore.name,
+        profilePic: userStore.profilePicture,
+      };
+      userNotFound.value = false;
+      loadingUser.value = false;
       await loadProjects(userStore.id);
+      return;
     }
-    return;
   }
 
   try {
     loadingUser.value = true;
+    userNotFound.value = false;
+
     const res = await http.get({
       type: "database",
       route: "getUserBasics",
-      querys: { login: props.username },
+      querys: { login: targetUsername || userStore.username },
     });
-    profileUser.value = res;
-    if (res?.id) {
+
+    if (res && res.id) {
+      profileUser.value = res;
       await loadProjects(res.id);
+    } else {
+      userNotFound.value = true;
+      profileUser.value = null;
+      projects.value = [];
     }
   } catch (err) {
-    console.error("Falha ao carregar dados do perfil:", err);
-    profileUser.value = {
-      id: userStore.id,
-      username: userStore.username,
-      name: userStore.name,
-      profilePicture: userStore.profilePicture,
-    };
-    if (userStore.id) {
-      await loadProjects(userStore.id);
-    }
+    console.error("Erro ao carregar usuário:", err);
+    userNotFound.value = true;
+    profileUser.value = null;
+    projects.value = [];
   } finally {
     loadingUser.value = false;
   }
@@ -300,90 +314,133 @@ async function loadProfileUser() {
 
 async function loadProjects(userId: number) {
   try {
-    projectsLoading.value = true;
+    loadingProjects.value = true;
     const res = await http.get({
       type: "database",
       route: "getProjects",
       querys: { userId },
     });
-    myProjects.value = Object.values(res || {});
+    projects.value = Array.isArray(res) ? res : Object.values(res || {});
   } catch (error) {
     console.error("Erro ao carregar projetos do usuário:", error);
+    projects.value = [];
   } finally {
-    projectsLoading.value = false;
+    loadingProjects.value = false;
   }
 }
 
-function formatDate(dateVal: any) {
-  if (!dateVal) return "";
-  try {
-    const d = new Date(dateVal);
-    return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(d);
-  } catch {
-    return String(dateVal);
-  }
-}
-
-function formatDateShort(dateVal: any) {
-  if (!dateVal) return "";
-  try {
-    const d = new Date(dateVal);
-    return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" }).format(d);
-  } catch {
-    return String(dateVal);
-  }
-}
-
-const lastUpdatedText = computed(() => {
-  if (myProjects.value.length === 0) return "N/A";
-  const dates = myProjects.value
-    .map((p) => new Date(p.updatedAt).getTime())
-    .filter((t) => !isNaN(t));
-  if (dates.length === 0) return "N/A";
-  const maxDate = new Date(Math.max(...dates));
-  return new Intl.DateTimeFormat("pt-BR", {
-    day: "numeric",
-    month: "short",
-    year: "numeric"
-  }).format(maxDate);
-});
-
-// Watchers
 watch(
   () => props.username,
   () => {
     loadProfileUser();
   },
-  { immediate: true }
+  { immediate: true },
 );
 
 watch(
   () => userStore.id,
   (newId) => {
-    if (newId && !props.username) {
+    if (newId && (!props.username || props.username === userStore.username)) {
       loadProfileUser();
     }
-  }
+  },
 );
 </script>
 
 <style scoped>
-.max-width-1000 {
-  max-width: 1000px;
+.card-rounded {
+  border-radius: 16px;
 }
-.steam-level-box {
-  border-color: rgba(var(--v-theme-primary), 0.2) !important;
+.skeleton-rounded {
+  border-radius: 12px;
 }
-.status-indicator {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+.profile-avatar {
+  border-radius: 16px;
+  border: 2px solid var(--color-border);
+  color: #fff;
+  font-size: 30px;
+  font-weight: 700;
 }
-.hover-card {
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+.profile-avatar-img {
+  object-fit: cover;
+  border-radius: 16px;
 }
-.hover-card:hover {
+.profile-name {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--color-text);
+}
+@media (min-width: 640px) {
+  .profile-name {
+    font-size: 30px;
+  }
+}
+.profile-handle {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-primary);
+}
+.profile-stats {
+  font-size: 12px;
+  color: var(--color-text-3);
+}
+.section-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+.project-card-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-card-version {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+}
+.project-card-desc {
+  font-size: 12px;
+  color: var(--color-text-3);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.6;
+}
+.project-card-footer {
+  border-top: 1px solid var(--color-border);
+  font-size: 11px;
+  color: var(--color-text-3);
+}
+.project-card-action {
+  color: var(--color-primary);
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.project-item-card {
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.project-item-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 15px rgba(var(--v-theme-primary), 0.15) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.project-item-card.is-clickable {
+  cursor: pointer;
+}
+.project-item-card.is-clickable:hover {
+  border-color: var(--color-primary);
 }
 </style>

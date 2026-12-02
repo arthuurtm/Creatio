@@ -1,244 +1,362 @@
 <template>
-  <v-container fluid class="pa-4 pa-md-6 max-width-1200 mx-auto">
-    <div class="d-flex flex-column flex-sm-row align-sm-center justify-space-between ga-4 mb-6">
-      <div>
-        <div class="text-overline text-primary font-weight-bold mb-1">Seus projetos</div>
-        <h1 class="text-h4 font-weight-bold mb-2">Meus códigos</h1>
-        <p class="text-body-1 text-medium-emphasis mb-0 max-width-720">
-          Organize, encontre e continue seus projetos com uma navegação mais direta.
-        </p>
-      </div>
+  <div class="max-w-[860px] mx-auto p-6">
 
-      <v-btn
-        color="primary"
-        variant="flat"
+    <!-- ══ CABEÇALHO ══════════════════════════════════════════════════════ -->
+    <AppPageHeader :title="`Meus Projetos`" :subtitle="headerSubtitle">
+      <n-button
+        type="primary"
+        ghost
+        round
         :loading="createLoading"
         @click="criarNovoProjeto"
-        prepend-icon="add"
-        class="text-none px-6"
-        size="large"
-        elevation="1"
       >
-        Criar novo
-      </v-btn>
-    </div>
+        <template #icon>
+          <n-icon><Add /></n-icon>
+        </template>
+        Novo projeto
+      </n-button>
+    </AppPageHeader>
 
-    <v-card variant="outlined" class="mb-6 bg-surface-light border-opacity-100" style="border-color: rgba(var(--v-theme-on-surface), 0.08);">
-      <v-card-text class="pa-3 pa-md-4">
-        <v-row dense align="center">
-          <v-col cols="12" md="6">
-            <v-text-field
-              v-model="searchQuery"
-              type="search"
-              density="comfortable"
-              clearable
-              placeholder="Buscar por nome ou descrição..."
-              prepend-inner-icon="search"
-              hide-details
-              variant="outlined"
-              bg-color="surface"
-            />
-          </v-col>
+    <!-- ══ FILTROS ═════════════════════════════════════════════════════════ -->
+    <n-space align="center" :size="8" wrap class="mb-4">
+      <n-input
+        v-model:value="searchQuery"
+        placeholder="Buscar projetos..."
+        clearable
+        round
+        class="max-w-[280px]"
+      >
+        <template #prefix>
+          <n-icon size="18"><Search /></n-icon>
+        </template>
+      </n-input>
 
-          <v-col cols="12" md="6" class="d-flex flex-wrap flex-sm-nowrap align-center justify-md-end ga-3 mt-2 mt-md-0">
-            <v-select
-              v-model="sort"
-              :items="sortOptions"
-              item-title="label"
-              item-value="value"
-              density="comfortable"
-              variant="outlined"
-              hide-details
-              prepend-inner-icon="sort"
-              bg-color="surface"
-              class="flex-grow-1 flex-md-grow-0"
-              style="min-width: 180px; max-width: 250px;"
-            />
+      <n-select
+        v-model:value="sort"
+        :options="sortOptions"
+        label-field="label"
+        value-field="value"
+        round
+        class="w-[200px]"
+      />
 
-            <v-btn-toggle
-              v-model="currentView"
-              mandatory
-              divided
-              variant="outlined"
-              density="comfortable"
-              class="bg-surface ml-auto ml-sm-0"
-            >
-              <v-btn value="grade" icon="grid_view" aria-label="Visualização em grade" />
-              <v-btn value="list" icon="view_list" aria-label="Visualização em lista" />
-              <v-btn value="line" icon="view_stream" aria-label="Visualização expandida" />
-            </v-btn-toggle>
-          </v-col>
-        </v-row>
-      </v-card-text>
-    </v-card>
+      <n-space :size="6" align="center">
+        <n-tag
+          v-for="opt in statusOptions"
+          :key="opt.value"
+          checkable
+          :checked="filterStatus === opt.value"
+          round
+          size="small"
+          :type="opt.value === 'active' ? 'success' : opt.value === 'draft' ? 'warning' : 'default'"
+          @click="filterStatus = filterStatus === opt.value ? null : opt.value"
+        >
+          {{ opt.label }}
+        </n-tag>
+      </n-space>
 
-    <div class="d-flex align-center justify-space-between mb-4 px-1">
-      <span class="text-body-2 text-medium-emphasis">
-        Exibindo <strong class="text-high-emphasis">{{ filteredCreations.length }}</strong> resultado(s)
-      </span>
-      <v-chip color="primary" variant="tonal" size="small" class="font-weight-medium">
-        {{ allCreations.length }} projeto(s) na conta
-      </v-chip>
-    </div>
+      <n-button
+        v-if="searchQuery || filterStatus"
+        text
+        size="small"
+        @click="clearFilters"
+      >
+        Limpar filtros
+      </n-button>
+    </n-space>
 
-    <v-empty-state
+    <!-- ══ ESTADO VAZIO ════════════════════════════════════════════════════ -->
+    <AppEmptyState
       v-if="!loading && filteredCreations.length === 0"
       :icon="allCreations.length ? 'search_off' : 'terminal'"
-      :title="allCreations.length ? 'Nada encontrado' : 'Nenhum código criado'"
-      :text="allCreations.length
-        ? `Não encontramos nenhum item para '${searchQuery}'.`
-        : 'Clique em Criar novo para começar seu primeiro projeto!'"
-      class="mt-8"
-    />
+      :title="allCreations.length ? 'Nada encontrado' : 'Nenhum projeto ainda'"
+      :subtitle="allCreations.length
+        ? 'Tente ajustar sua busca ou limpar os filtros.'
+        : 'Crie seu primeiro projeto para começar.'"
+    >
+      <n-button
+        v-if="!allCreations.length"
+        type="primary"
+        ghost
+        round
+        @click="criarNovoProjeto"
+      >
+        <template #icon><n-icon><Add /></n-icon></template>
+        Criar primeiro projeto
+      </n-button>
+      <n-button v-else text @click="clearFilters">
+        Limpar filtros
+      </n-button>
+    </AppEmptyState>
 
+    <!-- ══ LISTA DE PROJETOS ═══════════════════════════════════════════════ -->
     <component-load-sessions
       v-else
       :items="filteredCreations"
       :loading="loading"
-      :style-type="currentView"
-      :key="currentView"
+      @rename="openRenameDialog"
+      @duplicate="handleDuplicate"
+      @delete="handleDelete"
     />
-  </v-container>
+
+  </div>
 </template>
 
 <script setup lang="ts">
-import type { ProjectAttributes as Game } from "@projeto/types";
-import { computed, ref, watch } from "vue";
+import type { ProjectAttributes as Project } from "@projeto/types";
+import { computed, h, ref, watch } from "vue";
+import { NInput } from "naive-ui";
+import { Add, Search } from "@vicons/ionicons5";
 import { useRouter } from "vue-router";
-import ComponentLoadSessions from "@/components/modules/ComponentLoadSessions.vue";
-import { http } from "@/utils";
+import { useEditor } from "@/composables/useEditor";
 import { showToast } from "@/plugins/toast";
 import { useUserStore } from "@/stores";
-import { useEditorExplorer } from "@/composables/useEditorExplorer.ts";
+import { http } from "@/utils";
+import AppPageHeader from "@/components/ui/AppPageHeader.vue";
+import AppEmptyState from "@/components/ui/AppEmptyState.vue";
 
 const userStore = useUserStore();
-const { editorStore } = useEditorExplorer();
+const editor = useEditor();
 const router = useRouter();
 
-const allCreations = ref<Game[]>([]);
+// ── Estado ──────────────────────────────────────────────────────────────────
+const allCreations = ref<Project[]>([]);
 const creationsLoading = ref(true);
 const loading = computed(() => userStore.id === 0 || creationsLoading.value);
 const createLoading = ref(false);
 
-const currentView = ref("grade");
 const searchQuery = ref("");
 const sort = ref("recent");
+const filterStatus = ref<string | null>(null);
 
-// Opções para o menu de ordenação
+// ── Opções ───────────────────────────────────────────────────────────────────
 const sortOptions = [
-  { label: 'Mais recentes', value: 'recent' },
-  { label: 'Mais atualizados', value: 'updated' },
-  { label: 'Ordem alfabética', value: 'alpha' },
-  { label: 'Por versão', value: 'version' }
+	{ label: "Mais recentes", value: "recent" },
+	{ label: "Mais atualizados", value: "updated" },
+	{ label: "Ordem alfabética", value: "alpha" },
 ];
 
-const filteredCreations = computed(() => {
-  let list = [...allCreations.value];
+const statusOptions = [
+	{ label: "Ativo", value: "active", color: "success" },
+	{ label: "Rascunho", value: "draft", color: "warning" },
+	{ label: "Arquivado", value: "archived", color: "default" },
+];
 
-  if (searchQuery.value.trim()) {
-    const query = searchQuery.value.toLowerCase();
-    list = list.filter(
-      (c) =>
-        c.title.toLowerCase().includes(query) ||
-        (c.description && c.description.toLowerCase().includes(query)),
-    );
-  }
-
-  switch (sort.value) {
-    case "recent":
-      list.sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      );
-      break;
-    case "updated":
-      list.sort(
-        (a, b) =>
-          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-      );
-      break;
-    case "alpha":
-      list.sort((a, b) => a.title.localeCompare(b.title));
-      break;
-    case "version":
-      list.sort((a, b) => Number(b.version || 0) - Number(a.version || 0));
-      break;
-  }
-
-  return list.map((c) => ({
-    ...c,
-    action: () => router.push({ name: "CodeEdit", params: { id: c.id } }),
-  }));
+// ── Computeds ────────────────────────────────────────────────────────────────
+const lastUpdatedLabel = computed(() => {
+	if (!allCreations.value.length) return "—";
+	const latest = allCreations.value
+		.map((p) => new Date(p.updatedAt ?? p.createdAt).getTime())
+		.sort((a, b) => b - a)[0] as number;
+	const diffD = Math.floor((Date.now() - latest) / 86400000);
+	if (diffD === 0) return "hoje";
+	if (diffD === 1) return "ontem";
+	if (diffD < 7) return `há ${diffD} dias`;
+	return new Intl.DateTimeFormat("pt-BR", {
+		day: "2-digit",
+		month: "short",
+	}).format(new Date(latest));
 });
 
+const headerSubtitle = computed(() => {
+	const count = allCreations.value.length;
+	const base = `${count} projeto${count !== 1 ? "s" : ""}`;
+	if (!loading.value && count) return `${base} · última atividade ${lastUpdatedLabel.value}`;
+	return base;
+});
+
+const filteredCreations = computed(() => {
+	let list = [...allCreations.value] as any[];
+
+	if (searchQuery.value.trim()) {
+		const q = searchQuery.value.toLowerCase();
+		list = list.filter(
+			(c) =>
+				c.title.toLowerCase().includes(q) ||
+				(c.description && c.description.toLowerCase().includes(q)),
+		);
+	}
+
+	if (filterStatus.value) {
+		list = list.filter((c) => c.status === filterStatus.value);
+	}
+
+	switch (sort.value) {
+		case "recent":
+			list.sort(
+				(a, b) =>
+					new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+			);
+			break;
+		case "updated":
+			list.sort(
+				(a, b) =>
+					new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+			);
+			break;
+		case "alpha":
+			list.sort((a, b) => a.title.localeCompare(b.title));
+			break;
+	}
+
+	return list.map((c) => ({
+		...c,
+		action: () => router.push({ name: "CodeEdit", params: { id: c.id } }),
+	}));
+});
+
+// ── Funções ──────────────────────────────────────────────────────────────────
 async function fetchMyCreations() {
-  if (!userStore.id) {
-    creationsLoading.value = false;
-    return;
-  }
-  try {
-    creationsLoading.value = true;
-    allCreations.value = Object.values(
-      await http.get({
-        type: "database",
-        route: "getProjects",
-        querys: { userId: userStore.id },
-      }),
-    );
-  } catch (error) {
-    showToast({ type: "error", message: "Falha ao carregar suas criações." });
-  } finally {
-    creationsLoading.value = false;
-  }
+	if (!userStore.id) {
+		creationsLoading.value = false;
+		return;
+	}
+	try {
+		creationsLoading.value = true;
+		allCreations.value = Object.values(
+			await http.get({
+				type: "database",
+				route: "getProjects",
+				querys: { userId: userStore.id },
+			}),
+		);
+	} catch {
+		showToast({ type: "error", message: "Falha ao carregar seus projetos." });
+	} finally {
+		creationsLoading.value = false;
+	}
 }
 
 async function criarNovoProjeto() {
-  if (createLoading.value) return;
-  createLoading.value = true;
-  try {
-    const result = await http.post(
-      { type: "database", route: "setProject" },
-      { state: editorStore.$state },
-    );
+	if (createLoading.value) return;
+	createLoading.value = true;
+	try {
+		const result = await http.post(
+			{ type: "database", route: "setProject" },
+			{ state: editor.getSnapshot() },
+		);
+		editor.updateInfo({ id: result.id, title: result.title });
+		router.push({ name: "CodeEdit", params: { id: result.id } });
+	} catch (error) {
+		showToast({
+			type: "error",
+			message: error instanceof Error ? error.message : String(error),
+		});
+	} finally {
+		createLoading.value = false;
+	}
+}
 
-    Object.assign(editorStore.info, {
-      id: result.id,
-      title: result.title,
-    });
+function openRenameDialog(item: Project) {
+	const newTitle = ref(item.title);
+	const newDescription = ref(item.description || "");
 
-    router.push({ name: "CodeEdit", params: { id: result.id } });
-  } catch (error) {
-    showToast({
-      type: "error",
-      message: error instanceof Error ? error.message : String(error),
-    });
-  } finally {
-    createLoading.value = false;
-  }
+	const d = (window as any).$dialog.create({
+		title: "Renomear projeto",
+		content: () =>
+			h("div", { class: "flex flex-col gap-3 py-2" }, [
+				h(NInput, {
+					value: newTitle.value,
+					placeholder: "Título do projeto",
+					"onUpdate:value": (val: string) => (newTitle.value = val),
+				}),
+				h(NInput, {
+					type: "textarea",
+					value: newDescription.value,
+					placeholder: "Descrição (opcional)",
+					"onUpdate:value": (val: string) => (newDescription.value = val),
+				}),
+			]),
+		positiveText: "Salvar",
+		negativeText: "Cancelar",
+		onPositiveClick: async () => {
+			if (!newTitle.value.trim()) {
+				showToast({ type: "error", message: "O título não pode ficar vazio." });
+				return false;
+			}
+			d.loading = true;
+			try {
+				const updated = await http.put(
+					{ type: "database", route: "updateProject" },
+					{
+						id: item.id,
+						title: newTitle.value.trim(),
+						description: newDescription.value.trim(),
+					},
+				);
+				const idx = allCreations.value.findIndex((c) => c.id === item.id);
+				if (idx !== -1) {
+					allCreations.value[idx] = { ...allCreations.value[idx], ...updated };
+				}
+				showToast({ type: "success", message: "Projeto atualizado com sucesso!" });
+			} catch (error) {
+				showToast({
+					type: "error",
+					message: error instanceof Error ? error.message : String(error),
+				});
+			} finally {
+				d.loading = false;
+			}
+		},
+	});
+}
+
+async function handleDuplicate(item: Project) {
+	try {
+		showToast({ type: "info", message: `Duplicando "${item.title}"...` });
+		const newProject = await http.post(
+			{ type: "database", route: "duplicateProject" },
+			{ id: item.id },
+		);
+		allCreations.value.unshift(newProject);
+		showToast({ type: "success", message: "Projeto duplicado com sucesso!" });
+	} catch (error) {
+		showToast({
+			type: "error",
+			message: error instanceof Error ? error.message : String(error),
+		});
+	}
+}
+
+function handleDelete(item: Project) {
+	const d = (window as any).$dialog.warning({
+		title: "Excluir projeto?",
+		content: `O projeto "${item.title}" será excluído permanentemente. Esta ação não pode ser desfeita.`,
+		positiveText: "Excluir",
+		negativeText: "Cancelar",
+		onPositiveClick: async () => {
+			d.loading = true;
+			try {
+				await http.del(
+					{ type: "database", route: "deleteProject" },
+					{ id: item.id },
+				);
+				allCreations.value = allCreations.value.filter(
+					(c) => c.id !== item.id,
+				);
+				showToast({ type: "success", message: "Projeto excluído." });
+			} catch (error) {
+				showToast({
+					type: "error",
+					message: error instanceof Error ? error.message : String(error),
+				});
+			} finally {
+				d.loading = false;
+			}
+		},
+	});
+}
+
+function clearFilters() {
+	searchQuery.value = "";
+	filterStatus.value = null;
 }
 
 watch(
-  () => userStore.id,
-  (newId) => {
-    if (newId) {
-      fetchMyCreations();
-    }
-  },
-  { immediate: true },
+	() => userStore.id,
+	(id) => {
+		if (id) fetchMyCreations();
+	},
+	{ immediate: true },
 );
 </script>
-
-<style scoped>
-.max-width-1200 {
-  max-width: 1200px;
-}
-
-.max-width-720 {
-  max-width: 720px;
-}
-
-/* Fundo sutil para destacar a área de filtros do resto da página */
-.bg-surface-light {
-  background-color: rgba(var(--v-theme-surface), 0.5) !important;
-}
-</style>
